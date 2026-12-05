@@ -11,17 +11,13 @@ import (
 	models "github.com/AzatKhalilov/metrics-project/internal/model"
 )
 
-const (
-	pollInterval   = 2 * time.Second
-	reportInterval = 10 * time.Second
-)
-
 type metrics struct {
 	gauges  map[string]float64
 	counter map[string]int64
 }
 
 func main() {
+	parseFlags()
 	m := &metrics{
 		gauges: map[string]float64{},
 		counter: map[string]int64{
@@ -29,6 +25,8 @@ func main() {
 		},
 	}
 	lastSend := time.Now()
+	pollInterval := time.Duration(AppConfig.pollInterval) * time.Second
+	reportInterval := time.Duration(AppConfig.pollInterval) * time.Second
 	for {
 		time.Sleep(pollInterval)
 		poll(m)
@@ -77,21 +75,19 @@ func send(m *metrics) {
 	client := &http.Client{}
 
 	for k, v := range m.gauges {
-		b, err := client.Post(fmt.Sprintf("http://localhost:8080/%s/%s/%v", models.Gauge, k, v), "text/plain", nil)
+		b, err := client.Post(fmt.Sprintf("%s/%s/%s/%v", AppConfig.addr, models.Gauge, k, v), "text/plain", nil)
 		if err != nil {
 			log.Println(err)
 			continue
 		}
 		b.Body.Close()
-		log.Println("ok")
 	}
 	for k, v := range m.counter {
-		b, err := client.Post(fmt.Sprintf("http://localhost:8080/%s/%s/%v", models.Counter, k, v), "text/plain", nil)
+		b, err := client.Post(fmt.Sprintf("%s/%s/%s/%v", AppConfig.addr, models.Counter, k, v), "text/plain", nil)
 		if err != nil {
 			log.Println(err)
 			continue
 		}
 		b.Body.Close()
-		log.Println("ok")
 	}
 }

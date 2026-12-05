@@ -8,13 +8,13 @@ import (
 )
 
 type Service struct {
-	Storage repository.Repository
+	Storage repository.Repositorier
 }
 
 var ErrNotFound = errors.New("Not found metric")
 var ErrWrongMetricType = errors.New("Wrong metric type")
 
-func New(s repository.Repository) *Service {
+func New(s repository.Repositorier) *Service {
 	return &Service{
 		Storage: s,
 	}

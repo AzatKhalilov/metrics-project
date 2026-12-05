@@ -8,7 +8,7 @@ import (
 
 var ErrNotFound = errors.New("Not found")
 
-type Repository interface {
+type Repositorier interface {
 	GetGauge(name string) (float64, error)
 	GetCounter(name string) (int64, error)
 	UpdateGauge(name string, value float64) error

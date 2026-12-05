@@ -10,7 +10,7 @@ type MemStorage struct {
 	gauge   map[string]float64
 }
 
-func New() repository.Repository {
+func New() repository.Repositorier {
 	return &MemStorage{
 		counter: map[string]int64{
 			"Counter": 25,

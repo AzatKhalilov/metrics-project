@@ -11,8 +11,9 @@ import (
 )
 
 func main() {
-	log.Printf("Server listen on:%s", ":8080")
-	err := http.ListenAndServe(":8080", router())
+	parseFlags()
+	log.Printf("Server listen on:%s", AppConfig.addr)
+	err := http.ListenAndServe(AppConfig.addr, router())
 	if err != nil {
 		panic(err)
 	}
