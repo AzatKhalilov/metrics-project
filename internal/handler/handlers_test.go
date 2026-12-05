@@ -29,7 +29,7 @@ type testCase struct {
 func TestMetricHandler(t *testing.T) {
 	tests := []testCase{
 		{
-			name:        "Check method",
+			name:        "Проверка типа метода",
 			method:      http.MethodGet,
 			contentType: "text/plain",
 
@@ -38,7 +38,7 @@ func TestMetricHandler(t *testing.T) {
 			},
 		},
 		{
-			name:        "Check Content-type guard",
+			name:        "Проверка Content-type",
 			method:      http.MethodPost,
 			contentType: "application/json",
 			want: want{
@@ -46,7 +46,7 @@ func TestMetricHandler(t *testing.T) {
 			},
 		},
 		{
-			name:        "Check empty name",
+			name:        "Проверка пустого name",
 			method:      http.MethodPost,
 			contentType: "text/plain",
 			metricType:  models.Gauge,
@@ -57,7 +57,7 @@ func TestMetricHandler(t *testing.T) {
 			},
 		},
 		{
-			name:        "Check gauge value",
+			name:        "Проверка значения gauge",
 			method:      http.MethodPost,
 			contentType: "text/plain",
 			metricType:  models.Gauge,
@@ -68,7 +68,7 @@ func TestMetricHandler(t *testing.T) {
 			},
 		},
 		{
-			name:        "Check counter value",
+			name:        "Проверка  значения counter",
 			method:      http.MethodPost,
 			contentType: "text/plain",
 			metricType:  models.Counter,
@@ -79,7 +79,7 @@ func TestMetricHandler(t *testing.T) {
 			},
 		},
 		{
-			name:        "Happy pass",
+			name:        "Проверка успешного прохождения",
 			method:      http.MethodPost,
 			contentType: "text/plain",
 			metricType:  models.Counter,
@@ -110,7 +110,7 @@ func TestMetricHandler(t *testing.T) {
 			}
 			r.SetPathValue("value", valStr)
 			w := httptest.NewRecorder()
-			h.MetricsHandler(w, r)
+			h.UpdateMetric(w, r)
 			res := w.Result()
 			assert.Equal(t, tc.want.statusCode, res.StatusCode)
 		})

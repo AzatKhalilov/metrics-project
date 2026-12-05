@@ -77,19 +77,21 @@ func send(m *metrics) {
 	client := &http.Client{}
 
 	for k, v := range m.gauges {
-		_, err := client.Post(fmt.Sprintf("http://localhost:8080/%s/%s/%v", models.Gauge, k, v), "text/plain", nil)
+		b, err := client.Post(fmt.Sprintf("http://localhost:8080/%s/%s/%v", models.Gauge, k, v), "text/plain", nil)
 		if err != nil {
 			log.Println(err)
 			continue
 		}
+		b.Body.Close()
 		log.Println("ok")
 	}
 	for k, v := range m.counter {
-		_, err := client.Post(fmt.Sprintf("http://localhost:8080/%s/%s/%v", models.Counter, k, v), "text/plain", nil)
+		b, err := client.Post(fmt.Sprintf("http://localhost:8080/%s/%s/%v", models.Counter, k, v), "text/plain", nil)
 		if err != nil {
 			log.Println(err)
 			continue
 		}
+		b.Body.Close()
 		log.Println("ok")
 	}
 }

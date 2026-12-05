@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -19,7 +21,7 @@ func New(s *service.Service) *Handlers {
 	}
 }
 
-func (h *Handlers) MetricsHandler(w http.ResponseWriter, r *http.Request) {
+func (h *Handlers) UpdateMetric(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not Allowed", http.StatusMethodNotAllowed)
 		return
@@ -58,5 +60,75 @@ func (h *Handlers) MetricsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("ok"))
+}
 
+func (h *Handlers) GetMetric(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	metricType := r.PathValue("type")
+	metricName := r.PathValue("name")
+	v, err := h.service.GetMetric(metricType, metricName)
+	if err != nil && errors.Is(err, service.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	var res string
+	switch metricType {
+	case models.Gauge:
+		res = strconv.FormatFloat(*v.Value, 'f', -1, 64)
+	case models.Counter:
+		res = strconv.FormatInt(*v.Delta, 10)
+	}
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte(res))
+}
+
+func (h *Handlers) Home(w http.ResponseWriter, r *http.Request) {
+	html := `
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="UTF-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1.0">
+			<body>
+				<h1>Gauge</h1>
+				<ul>
+				%s
+				</ul>
+				<h1>Counter</h1>
+				<ul>
+				%s
+				</ul>
+			</body>
+		</head>
+	</html
+	`
+	gauges, err := h.service.GetAllGauge()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	var sb strings.Builder
+	for _, v := range gauges {
+		fmt.Fprintf(&sb, "<li>%s:%v</li>", v.ID, *v.Value)
+	}
+	gstr := sb.String()
+	counters, err := h.service.GetAllCounter()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	sb.Reset()
+	for _, v := range counters {
+		fmt.Fprintf(&sb, "<li>%s:%v</li>", v.ID, *v.Delta)
+	}
+
+	res := fmt.Sprintf(html, gstr, sb.String())
+	w.Header().Set("Content-Type", "text/html")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte(res))
 }
