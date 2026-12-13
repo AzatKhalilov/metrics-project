@@ -14,16 +14,23 @@ func TestService_UpdateGauge(t *testing.T) {
 	s := service.New(memory.New())
 	exp := 25.6
 	s.UpdateGauge("test", exp)
-	v, _ := s.Storage.GetGauge("test")
-	assert.Equal(t, exp, v)
+	v, err := s.GetMetric(models.Gauge, "test")
+	require.NoError(t, err)
+	assert.Equal(t, exp, *v.Value)
 }
 
-func TestService_UpdateCounter(t *testing.T) {
+func TestService_IncrementCounter(t *testing.T) {
 	s := service.New(memory.New())
 	exp := int64(25)
-	s.UpdateCounter("test", exp)
-	v, _ := s.Storage.GetCounter("test")
-	assert.Equal(t, exp, v)
+	s.IncrementCounter("test", exp)
+	v, err := s.GetMetric(models.Counter, "test")
+	require.NoError(t, err)
+	assert.Equal(t, exp, *v.Delta)
+	exp = 30
+	s.IncrementCounter("test", 5)
+	v, err = s.GetMetric(models.Counter, "test")
+	require.NoError(t, err)
+	assert.Equal(t, exp, *v.Delta)
 }
 
 func TestService_GetMetric(t *testing.T) {

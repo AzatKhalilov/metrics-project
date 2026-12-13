@@ -29,15 +29,6 @@ type testCase struct {
 func TestMetricHandler(t *testing.T) {
 	tests := []testCase{
 		{
-			name:        "Проверка типа метода",
-			method:      http.MethodGet,
-			contentType: "text/plain",
-
-			want: want{
-				statusCode: http.StatusMethodNotAllowed,
-			},
-		},
-		{
 			name:        "Проверка Content-type",
 			method:      http.MethodPost,
 			contentType: "application/json",

@@ -37,7 +37,7 @@ func Test_router(t *testing.T) {
 		},
 		{
 			name:   "Получение метрики",
-			url:    "/value/gauge/test/25.6",
+			url:    "/value/gauge/test",
 			method: http.MethodGet,
 			pathValue: map[string]any{
 				"test": 25.6,

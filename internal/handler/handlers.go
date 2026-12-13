@@ -11,22 +11,25 @@ import (
 	"github.com/AzatKhalilov/metrics-project/internal/service"
 )
 
-type Handlers struct {
-	service *service.Service
+type Servicer interface {
+	UpdateGauge(metricName string, value float64) error
+	IncrementCounter(metricName string, value int64) error
+	GetMetric(metricType string, name string) (*models.Metrics, error)
+	GetAllGauge() ([]models.Metrics, error)
+	GetAllCounter() ([]models.Metrics, error)
 }
 
-func New(s *service.Service) *Handlers {
+type Handlers struct {
+	service Servicer
+}
+
+func New(s Servicer) *Handlers {
 	return &Handlers{
 		service: s,
 	}
 }
 
 func (h *Handlers) UpdateMetric(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not Allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
 	contentType := r.Header.Get("Content-Type")
 	if contentType != "" && !strings.HasPrefix(contentType, "text/plain") {
 		http.Error(w, "Invalid Content-Type", http.StatusUnsupportedMediaType)
@@ -46,14 +49,22 @@ func (h *Handlers) UpdateMetric(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Invalid gauge value", http.StatusBadRequest)
 			return
 		}
-		h.service.UpdateGauge(metricName, value)
+		err = h.service.UpdateGauge(metricName, value)
+		if err != nil {
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
 	case models.Counter:
 		value, err := strconv.ParseInt(metricValue, 10, 64)
 		if err != nil {
 			http.Error(w, "Invalid counter value", http.StatusBadRequest)
 			return
 		}
-		h.service.UpdateCounter(metricName, value)
+		err = h.service.IncrementCounter(metricName, value)
+		if err != nil {
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
 	default:
 		http.Error(w, "Unknow metric type", http.StatusBadRequest)
 		return
@@ -63,15 +74,15 @@ func (h *Handlers) UpdateMetric(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) GetMetric(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Method not Allowed", http.StatusMethodNotAllowed)
-		return
-	}
 	metricType := r.PathValue("type")
 	metricName := r.PathValue("name")
 	v, err := h.service.GetMetric(metricType, metricName)
-	if err != nil && errors.Is(err, service.ErrNotFound) {
-		http.NotFound(w, r)
+	if err != nil {
+		if errors.Is(err, service.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
 	var res string
@@ -94,22 +105,22 @@ func (h *Handlers) Home(w http.ResponseWriter, r *http.Request) {
 		<head>
 			<meta charset="UTF-8">
 			<meta name="viewport" content="width=device-width, initial-scale=1.0">
-			<body>
-				<h1>Gauge</h1>
-				<ul>
-				%s
-				</ul>
-				<h1>Counter</h1>
-				<ul>
-				%s
-				</ul>
-			</body>
 		</head>
-	</html
+		<body>
+			<h1>Gauge</h1>
+			<ul>
+			%s
+			</ul>
+			<h1>Counter</h1>
+			<ul>
+			%s
+			</ul>
+		</body>
+	</html>
 	`
 	gauges, err := h.service.GetAllGauge()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
 	var sb strings.Builder
@@ -119,7 +130,7 @@ func (h *Handlers) Home(w http.ResponseWriter, r *http.Request) {
 	gstr := sb.String()
 	counters, err := h.service.GetAllCounter()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
 	sb.Reset()

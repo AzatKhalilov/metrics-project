@@ -7,43 +7,58 @@ import (
 	"github.com/AzatKhalilov/metrics-project/internal/repository"
 )
 
-type Service struct {
-	Storage repository.Repositorier
+type Repositorier interface {
+	GetGauge(name string) (float64, error)
+	GetCounter(name string) (int64, error)
+	UpdateGauge(name string, value float64) error
+	UpdateCounter(name string, value int64) error
+	GetAllGauge() ([]models.Metrics, error)
+	GetAllCounter() ([]models.Metrics, error)
 }
 
-var ErrNotFound = errors.New("Not found metric")
-var ErrWrongMetricType = errors.New("Wrong metric type")
+type Service struct {
+	storage Repositorier
+}
 
-func New(s repository.Repositorier) *Service {
+var ErrNotFound = errors.New("not found metric")
+var ErrWrongMetricType = errors.New("wrong metric type")
+
+func New(s Repositorier) *Service {
 	return &Service{
-		Storage: s,
+		storage: s,
 	}
 }
 
-func (srv *Service) UpdateGauge(name string, value float64) {
-	srv.Storage.UpdateGauge(name, value)
+func (srv *Service) UpdateGauge(name string, value float64) error {
+	return srv.storage.UpdateGauge(name, value)
 }
 
-func (srv *Service) UpdateCounter(name string, value int64) {
-	v, err := srv.Storage.GetCounter(name)
+func (srv *Service) IncrementCounter(name string, value int64) error {
+	v, err := srv.storage.GetCounter(name)
 	if err != nil {
 		v = 0
 	}
-	srv.Storage.UpdateCounter(name, v+value)
+	return srv.storage.UpdateCounter(name, v+value)
 }
 
 func (srv *Service) GetMetric(metricType string, name string) (*models.Metrics, error) {
 	switch metricType {
 	case models.Gauge:
-		v, err := srv.Storage.GetGauge(name)
-		if err != nil && errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrNotFound
+		v, err := srv.storage.GetGauge(name)
+		if err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return nil, ErrNotFound
+			}
+			return nil, err
 		}
 		return &models.Metrics{ID: name, MType: models.Gauge, Value: &v}, nil
 	case models.Counter:
-		v, err := srv.Storage.GetCounter(name)
-		if err != nil && errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrNotFound
+		v, err := srv.storage.GetCounter(name)
+		if err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return nil, ErrNotFound
+			}
+			return nil, err
 		}
 		return &models.Metrics{ID: name, MType: models.Counter, Delta: &v}, nil
 	default:
@@ -52,11 +67,11 @@ func (srv *Service) GetMetric(metricType string, name string) (*models.Metrics, 
 }
 
 func (srv *Service) GetAllGauge() ([]models.Metrics, error) {
-	res, _ := srv.Storage.GetAllGauge()
-	return res, nil
+	res, err := srv.storage.GetAllGauge()
+	return res, err
 }
 
 func (srv *Service) GetAllCounter() ([]models.Metrics, error) {
-	res, _ := srv.Storage.GetAllCounter()
-	return res, nil
+	res, err := srv.storage.GetAllCounter()
+	return res, err
 }

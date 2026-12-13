@@ -1,6 +1,8 @@
 package memory
 
 import (
+	"sync"
+
 	models "github.com/AzatKhalilov/metrics-project/internal/model"
 	"github.com/AzatKhalilov/metrics-project/internal/repository"
 )
@@ -8,20 +10,19 @@ import (
 type MemStorage struct {
 	counter map[string]int64
 	gauge   map[string]float64
+	mu      sync.RWMutex
 }
 
-func New() repository.Repositorier {
+func New() *MemStorage {
 	return &MemStorage{
-		counter: map[string]int64{
-			"Counter": 25,
-		},
-		gauge: map[string]float64{
-			"Heap": 25.6,
-		},
+		counter: map[string]int64{},
+		gauge:   map[string]float64{},
 	}
 }
 
 func (s *MemStorage) GetGauge(name string) (float64, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	v, ok := s.gauge[name]
 	if !ok {
 		return 0, repository.ErrNotFound
@@ -29,11 +30,15 @@ func (s *MemStorage) GetGauge(name string) (float64, error) {
 	return v, nil
 }
 func (s *MemStorage) UpdateGauge(name string, value float64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.gauge[name] = value
 	return nil
 }
 
 func (s *MemStorage) GetCounter(name string) (int64, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	v, ok := s.counter[name]
 	if !ok {
 		return 0, repository.ErrNotFound
@@ -42,11 +47,15 @@ func (s *MemStorage) GetCounter(name string) (int64, error) {
 }
 
 func (s *MemStorage) UpdateCounter(name string, value int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.counter[name] = value
 	return nil
 }
 
 func (s *MemStorage) GetAllGauge() ([]models.Metrics, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	res := make([]models.Metrics, 0, len(s.gauge))
 	for k, v := range s.gauge {
 		res = append(res, models.Metrics{
@@ -59,6 +68,8 @@ func (s *MemStorage) GetAllGauge() ([]models.Metrics, error) {
 }
 
 func (s *MemStorage) GetAllCounter() ([]models.Metrics, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	res := make([]models.Metrics, 0, len(s.counter))
 	for k, v := range s.counter {
 		res = append(res, models.Metrics{

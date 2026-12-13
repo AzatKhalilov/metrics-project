@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
 	"math/rand/v2"
@@ -8,6 +9,7 @@ import (
 	"runtime"
 	"time"
 
+	config "github.com/AzatKhalilov/metrics-project/internal/config/agent"
 	models "github.com/AzatKhalilov/metrics-project/internal/model"
 )
 
@@ -16,8 +18,13 @@ type metrics struct {
 	counter map[string]int64
 }
 
+var appConfig *config.Config
+
 func main() {
-	parseFlags()
+
+	appConfig = config.New()
+	flag.Parse()
+
 	m := &metrics{
 		gauges: map[string]float64{},
 		counter: map[string]int64{
@@ -25,14 +32,15 @@ func main() {
 		},
 	}
 	lastSend := time.Now()
-	pollInterval := time.Duration(AppConfig.pollInterval) * time.Second
-	reportInterval := time.Duration(AppConfig.pollInterval) * time.Second
+	pollInterval := time.Duration(appConfig.PollInterval) * time.Second
+	reportInterval := time.Duration(appConfig.ReportInterval) * time.Second
 	for {
 		time.Sleep(pollInterval)
 		poll(m)
 		if time.Since(lastSend) >= reportInterval {
 			send(m)
 			lastSend = time.Now()
+			m.counter["PollCount"] = 0
 		}
 	}
 }
@@ -56,6 +64,7 @@ func poll(m *metrics) {
 	m.gauges["MCacheInuse"] = float64(ms.MCacheInuse)
 	m.gauges["MCacheSys"] = float64(ms.MCacheSys)
 	m.gauges["MSpanInuse"] = float64(ms.MSpanInuse)
+	m.gauges["MSpanSys"] = float64(ms.MSpanSys)
 	m.gauges["Mallocs"] = float64(ms.Mallocs)
 	m.gauges["NextGC"] = float64(ms.NextGC)
 	m.gauges["NumForcedGC"] = float64(ms.NumForcedGC)
@@ -73,9 +82,8 @@ func poll(m *metrics) {
 
 func send(m *metrics) {
 	client := &http.Client{}
-
 	for k, v := range m.gauges {
-		b, err := client.Post(fmt.Sprintf("%s/%s/%s/%v", AppConfig.addr, models.Gauge, k, v), "text/plain", nil)
+		b, err := client.Post(fmt.Sprintf("%s/%s/%s/%v", appConfig.Addr.String(), models.Gauge, k, v), "text/plain", nil)
 		if err != nil {
 			log.Println(err)
 			continue
@@ -83,7 +91,7 @@ func send(m *metrics) {
 		b.Body.Close()
 	}
 	for k, v := range m.counter {
-		b, err := client.Post(fmt.Sprintf("%s/%s/%s/%v", AppConfig.addr, models.Counter, k, v), "text/plain", nil)
+		b, err := client.Post(fmt.Sprintf("%s/%s/%s/%v", appConfig.Addr.String(), models.Counter, k, v), "text/plain", nil)
 		if err != nil {
 			log.Println(err)
 			continue
