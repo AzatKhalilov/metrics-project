@@ -1,11 +1,11 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"log"
 	"math/rand/v2"
 	"net/http"
+	"os"
 	"runtime"
 	"time"
 
@@ -18,12 +18,14 @@ type metrics struct {
 	counter map[string]int64
 }
 
-var appConfig *config.Config
+var appConfig config.Config
 
 func main() {
-
-	appConfig = config.New()
-	flag.Parse()
+	var err error
+	appConfig, err = config.New(os.Args[1:])
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	m := &metrics{
 		gauges: map[string]float64{},
@@ -82,6 +84,7 @@ func poll(m *metrics) {
 
 func send(m *metrics) {
 	client := &http.Client{}
+
 	for k, v := range m.gauges {
 		b, err := client.Post(fmt.Sprintf("%s/%s/%s/%v", appConfig.Addr.String(), models.Gauge, k, v), "text/plain", nil)
 		if err != nil {

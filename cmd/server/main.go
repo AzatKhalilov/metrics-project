@@ -1,9 +1,9 @@
 package main
 
 import (
-	"flag"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 
 	config "github.com/AzatKhalilov/metrics-project/internal/config/server"
@@ -13,16 +13,19 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-var appConfig *config.Config
+var appConfig config.Config
 
 func main() {
-	appConfig = config.New()
-	flag.Parse()
+	var err error
+	appConfig, err = config.New(os.Args[1:])
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	log.Printf("Server listen on %s", appConfig.Addr.String())
-	err := http.ListenAndServe(":"+strconv.Itoa(appConfig.Addr.Port), router())
+	err = http.ListenAndServe(":"+strconv.Itoa(appConfig.Addr.Port), router())
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
 
 }
