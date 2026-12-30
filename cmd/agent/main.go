@@ -1,11 +1,14 @@
 package main
 
 import (
-	"flag"
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"math/rand/v2"
 	"net/http"
+	"os"
 	"runtime"
 	"time"
 
@@ -18,12 +21,14 @@ type metrics struct {
 	counter map[string]int64
 }
 
-var appConfig *config.Config
+var appConfig config.Config
 
 func main() {
-
-	appConfig = config.New()
-	flag.Parse()
+	var err error
+	appConfig, err = config.New(os.Args[1:])
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	m := &metrics{
 		gauges: map[string]float64{},
@@ -77,21 +82,40 @@ func poll(m *metrics) {
 	m.gauges["TotalAlloc"] = float64(ms.TotalAlloc)
 	m.counter["PollCount"]++
 	m.gauges["RandomValue"] = rand.Float64()
-
 }
 
 func send(m *metrics) {
 	client := &http.Client{}
+	metric := models.Metrics{
+		MType: models.Gauge,
+	}
 	for k, v := range m.gauges {
-		b, err := client.Post(fmt.Sprintf("%s/%s/%s/%v", appConfig.Addr.String(), models.Gauge, k, v), "text/plain", nil)
+		metric.ID = k
+		metric.Value = &v
+		raw, err := json.Marshal(metric)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+		body := io.NopCloser(bytes.NewReader(raw))
+		b, err := client.Post(fmt.Sprintf("%s/update", appConfig.Addr.String()), "application/json", body)
 		if err != nil {
 			log.Println(err)
 			continue
 		}
 		b.Body.Close()
 	}
+	metric.MType = models.Counter
 	for k, v := range m.counter {
-		b, err := client.Post(fmt.Sprintf("%s/%s/%s/%v", appConfig.Addr.String(), models.Counter, k, v), "text/plain", nil)
+		metric.ID = k
+		metric.Delta = &v
+		raw, err := json.Marshal(metric)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+		body := io.NopCloser(bytes.NewReader(raw))
+		b, err := client.Post(fmt.Sprintf("%s/update", appConfig.Addr.String()), "application/json", body)
 		if err != nil {
 			log.Println(err)
 			continue

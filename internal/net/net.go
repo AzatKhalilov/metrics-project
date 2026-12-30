@@ -16,6 +16,7 @@ type NetAddress struct {
 }
 
 func (a *NetAddress) String() string {
+
 	if a.Port == 0 {
 		return ""
 	}
@@ -41,6 +42,8 @@ func (a *NetAddress) Set(value string) error {
 		}
 		a.Scheme = url.Scheme
 		v = url.Host
+	} else {
+		a.Scheme = "http"
 	}
 	host, portStr, err := net.SplitHostPort(v)
 	if err != nil {
