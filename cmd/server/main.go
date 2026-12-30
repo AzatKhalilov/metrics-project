@@ -11,6 +11,7 @@ import (
 	"github.com/AzatKhalilov/metrics-project/internal/repository/memory"
 	"github.com/AzatKhalilov/metrics-project/internal/service"
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
 )
 
@@ -37,8 +38,11 @@ func router() *chi.Mux {
 	h := handler.New(sv)
 	logger, _ := zap.NewProduction()
 	router := chi.NewRouter()
+	router.Use(middleware.StripSlashes)
 	router.Use(handler.WithLogging(logger))
 	router.Post("/update/{type}/{name}/{value}", h.UpdateMetric)
+	router.Post("/update", h.UpdateMetricJSON)
+	router.Post("/value", h.GetMetricJSON)
 	router.Get("/value/{type}/{name}", h.GetMetric)
 	router.Get("/", h.Home)
 	return router
